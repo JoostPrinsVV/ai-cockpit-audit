@@ -970,8 +970,12 @@ Hoe het gebruik van Copilot zich ontwikkelt, van periode tot periode. Alleen voo
    kengetallen per maandexport, per team (kies adoptie, prompts p.p., dagen p.p. of intensief) en per onderdeel. De
    adoptie van licentiehouders loopt door over beide soorten export: bij het analysebestand Premium (actief in de
    laatste 4 weken), bij de maandexport alle licenties (actief in de periode); de grafiek zegt waar de overgang ligt.
+   Vanaf drie periodes kies je met **Van** en **Tot en met** een reeks: grafieken en tabellen tonen dan alleen die
+   periodes, en het verschil in de tabellen is dat sinds de eerste van de reeks. **Alle periodes** zet het terug.
 5. **Bekijk periode** (rechts boven de tegels): de tegels, Wat valt op, intensiteit, onderdelen en teams van een eerdere
-   periode, vergeleken met de periode daarvoor. Lees je een oudere periode in, dan zie je die meteen.
+   periode, vergeleken met de periode daarvoor. Lees je een oudere periode in, dan zie je die meteen. Met **Vergelijk
+   met** kies je zelf de periode om tegen af te zetten (alleen van dezelfde soort export), bijvoorbeeld november tegen
+   augustus; de tegels, de teams en Wat valt op tonen dan het verschil daarmee.
 
 Welk bestand: twee soorten. De pagina zoekt de tabellen op de namen van de kolommen, niet op de plek; een kolom of
 tabblad erbij maakt niet uit, een andere kolomnaam wel. Een ander soort export krijgt een eigen lezer in `FORMATS` in

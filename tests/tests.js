@@ -1755,6 +1755,23 @@
       const third = Object.assign({}, later, { periodEnd: '2026-11-29', active: 33 });
       ok(/Sinds de eerste maandexport \(t\/m 4 okt\. 2026\): adoptie van 91\s?% naar 100\s?%/.test(copilot.monthlyInsights(third, later, null, 'audit', monthly).join(' ')), 'ontwikkeling sinds de eerste');
     });
+    await test('ontwikkeling: een gekozen reeks geeft het verschil sinds de eerste; te weinig periodes een melding', () => {
+      const p = (end, active) => Object.assign({}, monthly, { periodEnd: end, active });
+      const list = [p('2026-10-04', 27), p('2026-11-01', 30), p('2026-11-29', 33)];
+      const table = copilot.trendTable({ title: 'T', periods: list, rows: copilot.monthlyTrendRows(list), fromFirst: true });
+      equal([...table.querySelectorAll('thead th')].pop().textContent, 'Verschil sinds 4 okt.');
+      const active = [...table.querySelectorAll('tbody tr')].find((tr) => tr.firstElementChild.textContent === 'Actief in de periode');
+      equal(active.lastElementChild.textContent, '+6', 'van de eerste naar de laatste, niet +3');
+      const controls = document.createElement('div');
+      const one = copilot.developmentBlock(list.slice(2), [], 'audit', { controls, total: 3 });
+      ok(one && one.contains(controls) && /Te weinig periodes/.test(one.textContent), 'melding met de keuze erbij');
+      ok(/\(gekozen uit 3\)/.test(copilot.developmentBlock(list.slice(1), [], 'audit', { controls, total: 3 }).textContent), 'gekozen uit');
+    });
+    await test('wat valt op: een zelf gekozen vergelijking heet niet de vorige', () => {
+      const later = Object.assign({}, monthly, { periodEnd: '2026-11-29', active: 32, prompts: 5256 });
+      const text = copilot.monthlyInsights(later, monthly, null, 'audit', monthly, true).join(' ');
+      ok(/Vergeleken met de maandexport \(t\/m 4 okt\. 2026\)/.test(text) && !/Sinds de/.test(text), text);
+    });
     await test('maandexport in Doelkoers: adoptie en licenties benut per import, gebruik per week uit de prompts', () => {
       const G = ns.adminGoals;
       const data = G.dataFor([{ period_start: '2026-09-07', period_end: '2026-10-04', summary: monthly }], [], '2026-10-10');

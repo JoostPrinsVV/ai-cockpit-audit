@@ -721,6 +721,7 @@ ul.admin-roles { display: grid; gap: var(--space-2); margin: 0 0 var(--space-5);
 
 /* Bekijk periode en de ontwikkeling over alle periodes (tabellen met een kolom per periode) */
 .copilot__head--period { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-5); }
+.copilot__pickers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .copilot__picker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .copilot__picker .field__label { margin: 0; }
 .copilot__picker select { max-width: 100%; }

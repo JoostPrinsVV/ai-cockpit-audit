@@ -447,8 +447,8 @@
 
   const shortDate = (value) => formatDate(value).replace(/ \d{4}$/, '');
 
-  /** Wat valt op: zinnen bij de laatste periode, en het verschil met de vorige. */
-  function insights(latest, now, then, previous) {
+  /** Wat valt op: zinnen bij de laatste periode, en het verschil met de vorige (chosen: een zelf gekozen periode). */
+  function insights(latest, now, then, previous, chosen) {
     const items = [];
     const { basic, premium } = now;
     if (basic.adoption != null && premium.adoption != null) {
@@ -472,7 +472,7 @@
     if (idle) items.push(`${NUMBER.format(idle)} van de ${NUMBER.format(latest.people)} personen ${idle === 1 ? 'was' : 'waren'} in de hele periode in geen enkele week actief.`);
     if (then) {
       const volume = change('relative', now.total.volume, then.total.volume);
-      items.push(`Sinds de vorige import (t/m ${formatDate(previous.periodEnd)}): ${SIGNED.format(now.total.active - then.total.active)} actieve gebruikers in de laatste 4 weken, adoptie van ${show(PERCENT, then.total.adoption)} naar ${show(PERCENT, now.total.adoption)}${volume ? ', volume ' + volume.text : ''}.`);
+      items.push(`${chosen ? 'Vergeleken met de import' : 'Sinds de vorige import'} (t/m ${formatDate(previous.periodEnd)}): ${SIGNED.format(now.total.active - then.total.active)} actieve gebruikers in de laatste 4 weken, adoptie van ${show(PERCENT, then.total.adoption)} naar ${show(PERCENT, now.total.adoption)}${volume ? ', volume ' + volume.text : ''}.`);
     }
     return items;
   }
@@ -659,9 +659,10 @@
   /**
    * Wat valt op bij een maandexport. previous: de vorige maandexport; other: de import ervoor als die
    * van een andere soort is; discipline: het id (voor de clusters bij de teams, zie TEAM_INFO);
-   * first: de eerste maandexport (bij drie of meer: de ontwikkeling sindsdien).
+   * first: de eerste maandexport (bij drie of meer: de ontwikkeling sindsdien); chosen: previous is zelf
+   * gekozen (bij Vergelijk met), dus niet per se de vorige.
    */
-  function monthlyInsights(latest, previous, other, discipline, first) {
+  function monthlyInsights(latest, previous, other, discipline, first, chosen) {
     const items = [];
     const now = measures(latest).total;
     const bands = latest.intensity;
@@ -686,8 +687,8 @@
     if (previous) {
       const then = measures(previous).total;
       const prompts = change('relative', now.volume, then.volume);
-      items.push(`Sinds de vorige maandexport (t/m ${formatDate(previous.periodEnd)}): ${SIGNED.format(now.active - then.active)} actieve gebruikers, adoptie van ${show(PERCENT, then.adoption)} naar ${show(PERCENT, now.adoption)}${prompts ? ', prompts ' + prompts.text : ''}.`);
-      if (first && first !== previous) {
+      items.push(`${chosen ? 'Vergeleken met de maandexport' : 'Sinds de vorige maandexport'} (t/m ${formatDate(previous.periodEnd)}): ${SIGNED.format(now.active - then.active)} actieve gebruikers, adoptie van ${show(PERCENT, then.adoption)} naar ${show(PERCENT, now.adoption)}${prompts ? ', prompts ' + prompts.text : ''}.`);
+      if (first && first !== previous && !chosen) {
         const start = measures(first).total;
         items.push(`Sinds de eerste maandexport (t/m ${formatDate(first.periodEnd)}): adoptie van ${show(PERCENT, start.adoption)} naar ${show(PERCENT, now.adoption)}, prompts per actieve gebruiker van ${show(NUMBER, start.perActive)} naar ${show(NUMBER, now.perActive)}, actieve dagen per actieve gebruiker van ${show(DECIMAL, start.daysPerActive)} naar ${show(DECIMAL, now.daysPerActive)}.`);
       }
@@ -883,27 +884,29 @@
   }
 
   /**
-   * Tabel met een kolom per periode (de laatste TREND_MAX) en het verschil met de periode ervoor.
+   * Tabel met een kolom per periode (de laatste TREND_MAX) en het verschil met de periode ervoor, of
+   * (fromFirst, bij een gekozen reeks) het verschil tussen de eerste en de laatste periode.
    * rows: [{ label, note, format, kind, neutral, lower (minder is beter), values: [getal|null per periode] }]
    */
-  function trendTable({ title, sub, periods, rows, control }) {
+  function trendTable({ title, sub, periods, rows, control, fromFirst }) {
     const from = Math.max(0, periods.length - TREND_MAX);
     const shown = periods.slice(from);
     const years = new Set(shown.map((snapshot) => snapshot.periodEnd.slice(0, 4))).size > 1;
+    const dateOf = (snapshot) => (years ? formatDate(snapshot.periodEnd) : shortDate(snapshot.periodEnd));
     return el('section', { className: 'usage-table copilot__trend' }, [
       el('h3', { className: 'usage-table__title', text: title }),
       sub ? el('p', { className: 'chart__sub', text: sub }) : null,
       control || null,
       el('table', { className: 'table' }, [
-        el('caption', { className: 'copilot__caption', text: `Een kolom per periode, met de einddatum erboven${periods.length > TREND_MAX ? ` (de laatste ${TREND_MAX} van ${periods.length})` : ''}. Verschil: de laatste periode tegen die ervoor.` }),
+        el('caption', { className: 'copilot__caption', text: `Een kolom per periode, met de einddatum erboven${periods.length > TREND_MAX ? ` (de laatste ${TREND_MAX} van ${periods.length})` : ''}. ${fromFirst ? `Verschil: de laatste periode tegen de eerste van de gekozen reeks (t/m ${formatDate(periods[0].periodEnd)}).` : 'Verschil: de laatste periode tegen die ervoor.'}` }),
         el('thead', {}, [el('tr', {}, [
           el('th', { attrs: { scope: 'col' } }, [el('span', { className: 'sr-only', text: 'Kengetal' })]),
-          ...shown.map((snapshot) => el('th', { className: 'num', attrs: { scope: 'col', title: period(snapshot) }, text: years ? formatDate(snapshot.periodEnd) : shortDate(snapshot.periodEnd) })),
-          el('th', { className: 'num', attrs: { scope: 'col' }, text: 'Verschil' })
+          ...shown.map((snapshot) => el('th', { className: 'num', attrs: { scope: 'col', title: period(snapshot) }, text: dateOf(snapshot) })),
+          el('th', { className: 'num', attrs: { scope: 'col' }, text: fromFirst ? `Verschil sinds ${dateOf(periods[0])}` : 'Verschil' })
         ])]),
         el('tbody', {}, rows.map((row) => {
           const values = row.values.slice(from);
-          const diff = change(row.kind, values[values.length - 1], values[values.length - 2]);
+          const diff = change(row.kind, values[values.length - 1], fromFirst ? row.values[0] : values[values.length - 2]);
           const direction = !diff || row.neutral || !diff.value ? 'flat' : (diff.value > 0) !== Boolean(row.lower) ? 'up' : 'down'; // lower: minder is beter
           return el('tr', {}, [
             el('th', { attrs: { scope: 'row' } }, [row.label, row.note ? el('span', { className: 'copilot__note', text: row.note }) : null]),
@@ -916,12 +919,12 @@
   }
 
   /** De tabel per team door de tijd, met een keuze voor de maat; alleen de tabel wordt opnieuw opgebouwd. */
-  function teamTrendBlock(months, discipline) {
+  function teamTrendBlock(months, discipline, fromFirst) {
     const select = el('select', { className: 'field__input field__input--sm', attrs: { id: 'copilot-team-measure' } }, TEAM_TRENDS.map((measure) => el('option', { attrs: { value: measure.id }, text: measure.label })));
     const control = el('div', { className: 'copilot__picker' }, [el('label', { className: 'field__label', attrs: { for: 'copilot-team-measure' }, text: 'Toon' }), select]);
     const build = () => {
       const measure = TEAM_TRENDS.find((other) => other.id === select.value) || TEAM_TRENDS[0];
-      return trendTable({ title: 'Per team door de tijd', sub: 'Een streepje: het team stond niet in die maandexport (bijv. samengevoegd omdat het minder dan 5 licentiehouders had).', periods: months, rows: teamTrendRows(months, measure, discipline), control });
+      return trendTable({ title: 'Per team door de tijd', sub: 'Een streepje: het team stond niet in die maandexport (bijv. samengevoegd omdat het minder dan 5 licentiehouders had).', periods: months, rows: teamTrendRows(months, measure, discipline), control, fromFirst });
     };
     let node = build();
     select.addEventListener('change', () => {
@@ -936,8 +939,12 @@
   /**
    * Ontwikkeling over alle periodes: grafieken (licentiehouders over beide soorten export, en per
    * maandexport) en tabellen met een kolom per periode. null als er nog maar één periode is.
+   * options.controls: de keuze van de reeks (van–tot), boven de grafieken; options.total: uit hoeveel
+   * periodes de reeks is gekozen (dan is het verschil in de tabellen dat sinds de eerste van de reeks).
    */
-  function developmentBlock(list, markers, discipline) {
+  function developmentBlock(list, markers, discipline, options) {
+    const { controls = null, total = list.length } = options || {};
+    const fromFirst = total > list.length;
     const months = list.filter(isMonthly);
     const older = list.filter((snapshot) => !isMonthly(snapshot));
     const licences = licenceSeries(list);
@@ -969,17 +976,22 @@
     }
     const tables = [];
     if (months.length > 1) {
-      tables.push(trendTable({ title: 'Per maandexport', periods: months, rows: monthlyTrendRows(months) }));
-      tables.push(teamTrendBlock(months, discipline));
-      if (months.some((snapshot) => snapshot.apps.length)) tables.push(trendTable({ title: 'Per onderdeel door de tijd', sub: 'Deel van de licenties dat het onderdeel minstens één keer gebruikte.', periods: months, rows: appTrendRows(months) }));
+      tables.push(trendTable({ title: 'Per maandexport', periods: months, rows: monthlyTrendRows(months), fromFirst }));
+      tables.push(teamTrendBlock(months, discipline, fromFirst));
+      if (months.some((snapshot) => snapshot.apps.length)) tables.push(trendTable({ title: 'Per onderdeel door de tijd', sub: 'Deel van de licenties dat het onderdeel minstens één keer gebruikte.', periods: months, rows: appTrendRows(months), fromFirst }));
     }
-    if (older.length > 1) tables.push(trendTable({ title: months.length ? 'Per import van het analysebestand' : 'Per import', sub: 'Basic en Premium samen; de laatste 4 weken van iedere import.', periods: older, rows: analysisTrendRows(older) }));
-    if (!charts.length && !tables.length) return null;
+    if (older.length > 1) tables.push(trendTable({ title: months.length ? 'Per import van het analysebestand' : 'Per import', sub: 'Basic en Premium samen; de laatste 4 weken van iedere import.', periods: older, rows: analysisTrendRows(older), fromFirst }));
+    const empty = !charts.length && !tables.length;
+    if (empty && !controls) return null;
     return el('section', { className: 'copilot__development', attrs: { 'aria-labelledby': 'copilot-development' } }, [
-      el('div', { className: 'copilot__head' }, [
-        el('h2', { className: 'section__title', attrs: { id: 'copilot-development' }, text: 'Ontwikkeling per periode' }),
-        el('p', { className: 'copilot__meta', text: `${list.length} periodes, van ${formatDate(list[0].periodStart)} tot en met ${formatDate(list[list.length - 1].periodEnd)}. Wijs een punt aan of gebruik de pijltjestoetsen; onder iedere grafiek staan de cijfers als tabel.` })
+      el('div', { className: 'copilot__head copilot__head--period' }, [
+        el('div', {}, [
+          el('h2', { className: 'section__title', attrs: { id: 'copilot-development' }, text: 'Ontwikkeling per periode' }),
+          el('p', { className: 'copilot__meta', text: `${list.length} ${list.length === 1 ? 'periode' : 'periodes'}${fromFirst ? ` (gekozen uit ${total})` : ''}, van ${formatDate(list[0].periodStart)} tot en met ${formatDate(list[list.length - 1].periodEnd)}. Wijs een punt aan of gebruik de pijltjestoetsen; onder iedere grafiek staan de cijfers als tabel.` })
+        ]),
+        controls
       ]),
+      empty ? notice({ icon: 'chart', title: 'Te weinig periodes in deze reeks', text: 'Kies bij Van en Tot en met minstens twee periodes van dezelfde soort export om de ontwikkeling te zien.' }) : null,
       charts.length ? el('div', { className: 'copilot__charts' }, charts) : null,
       ...tables
     ]);
@@ -998,6 +1010,9 @@
     let storedParts = [];  // daarvan al opgeslagen (als opslaan halverwege mislukte)
     let momentRows = [];   // momenten per discipline (en de gedeelde basis), uit de database
     let viewing = null;    // de einddatum van de periode die je bekijkt (null: de nieuwste)
+    let comparing = null;  // Vergelijk met: de einddatum van een zelf gekozen periode (null: de periode ervoor)
+    let rangeFrom = null;  // Ontwikkeling per periode: van (einddatum; null: de eerste)
+    let rangeTo = null;    // en tot en met (null: de laatste)
     const here = () => ns.cockpit.activeId();
     const nameOf = (id) => (ns.cockpit.find(id) || { name: id }).name;
     const names = (parts) => parts.map((part) => nameOf(part.discipline)).join(', ');
@@ -1249,49 +1264,124 @@
       ]);
     }
 
-    /** Kop van de gekozen periode, met (vanaf twee periodes) een keuzelijst om een andere te bekijken. */
-    function periodHead(list, index, facts) {
+    /**
+     * Keuzelijst met een label; bij een keuze wordt de pagina opnieuw opgebouwd en krijgt dezelfde
+     * lijst weer focus. options: [{ value, text }]; onChange(value) zet de keuze.
+     */
+    function picker(id, label, options, value, onChange) {
+      const select = el('select', { className: 'field__input field__input--sm', attrs: { id } }, options.map((option) => el('option', { attrs: { value: option.value }, text: option.text })));
+      select.value = value;
+      select.addEventListener('change', () => {
+        onChange(select.value);
+        update();
+        const again = body.querySelector('#' + id);
+        if (again) again.focus();
+      });
+      return el('div', { className: 'copilot__picker' }, [el('label', { className: 'field__label', attrs: { for: id }, text: label }), select]);
+    }
+
+    const optionText = (snapshot, list) => period(snapshot) + (snapshot === list[list.length - 1] ? ' (nieuwste)' : '') + (snapshot.pending ? ' · nog niet opgeslagen' : '');
+
+    /**
+     * Waarmee de gekozen periode wordt vergeleken: zelf gekozen (Vergelijk met, alleen dezelfde soort
+     * export) of anders de periode ervoor van dezelfde soort. { previous, auto, chosen, candidates }
+     */
+    function comparisonOf(list, index) {
       const latest = list[index];
-      let picker = null;
+      const candidates = list.filter((snapshot, at) => at !== index && comparable(snapshot, latest));
+      const auto = list.slice(0, index).filter((snapshot) => comparable(snapshot, latest)).pop() || null;
+      const picked = comparing ? candidates.find((snapshot) => snapshot.periodEnd === comparing) || null : null;
+      const chosen = Boolean(picked) && picked !== auto;
+      return { previous: picked || auto, auto, chosen, candidates };
+    }
+
+    /** Kop van de gekozen periode, met (vanaf twee periodes) Bekijk periode en Vergelijk met. */
+    function periodHead(list, index, facts, comparison) {
+      const latest = list[index];
+      const pickers = [];
       if (list.length > 1) {
-        const select = el('select', { className: 'field__input field__input--sm', attrs: { id: 'copilot-period' } }, list.map((snapshot, at) =>
-          el('option', { attrs: { value: snapshot.periodEnd }, text: period(snapshot) + (at === list.length - 1 ? ' (nieuwste)' : '') + (snapshot.pending ? ' · nog niet opgeslagen' : '') })).reverse());
-        select.value = latest.periodEnd;
-        select.addEventListener('change', () => {
-          viewing = select.value;
-          update();
-          const again = body.querySelector('#copilot-period');
-          if (again) again.focus();
-        });
-        picker = el('div', { className: 'copilot__picker' }, [el('label', { className: 'field__label', attrs: { for: 'copilot-period' }, text: 'Bekijk periode' }), select]);
+        pickers.push(picker('copilot-period', 'Bekijk periode', list.map((snapshot) => ({ value: snapshot.periodEnd, text: optionText(snapshot, list) })).reverse(), latest.periodEnd, (value) => {
+          viewing = value;
+        }));
+      }
+      const others = comparison.candidates.filter((snapshot) => snapshot !== comparison.auto).reverse();
+      if (others.length) {
+        const first = { value: '', text: comparison.auto ? `De periode ervoor (t/m ${formatDate(comparison.auto.periodEnd)})` : 'Niets' };
+        pickers.push(picker('copilot-compare', 'Vergelijk met', [first].concat(others.map((snapshot) => ({ value: snapshot.periodEnd, text: optionText(snapshot, list) }))), comparison.chosen ? comparison.previous.periodEnd : '', (value) => {
+          comparing = value || null;
+        }));
       }
       return el('div', { className: 'copilot__head copilot__head--period' }, [
         el('div', {}, [
           el('h2', { className: 'section__title', text: 'Periode ' + period(latest) }),
           el('p', { className: 'copilot__meta', text: facts.join(' · ') })
         ]),
-        picker
+        pickers.length ? el('div', { className: 'copilot__pickers' }, pickers) : null
       ]);
     }
 
+    /** Van–tot voor Ontwikkeling per periode: { from, to, list } (indexen in list, van ≤ tot). */
+    function rangeOf(list) {
+      const at = (value, fallback) => {
+        const index = value ? list.findIndex((snapshot) => snapshot.periodEnd === value) : -1;
+        return index < 0 ? fallback : index;
+      };
+      let from = at(rangeFrom, 0);
+      let to = at(rangeTo, list.length - 1);
+      if (from > to) [from, to] = [to, from];
+      return { from, to, list: list.slice(from, to + 1) };
+    }
+
+    /** Ontwikkeling per periode over de gekozen reeks, met (vanaf drie periodes) de keuze Van en Tot en met. */
+    function developmentSection(list) {
+      if (list.length < 2) return null;
+      const range = rangeOf(list);
+      let controls = null;
+      if (list.length > 2) {
+        const options = list.map((snapshot) => ({ value: snapshot.periodEnd, text: optionText(snapshot, list) }));
+        const whole = range.from === 0 && range.to === list.length - 1;
+        const reset = whole ? null : el('button', { className: 'btn btn--quiet btn--sm', attrs: { type: 'button' } }, [el('span', { text: 'Alle periodes' })]);
+        if (reset) {
+          reset.addEventListener('click', () => {
+            rangeFrom = null;
+            rangeTo = null;
+            update();
+            const again = body.querySelector('#copilot-range-from');
+            if (again) again.focus();
+          });
+        }
+        controls = el('div', { className: 'copilot__pickers' }, [
+          picker('copilot-range-from', 'Van', options, list[range.from].periodEnd, (value) => {
+            rangeFrom = value === list[0].periodEnd ? null : value;
+          }),
+          picker('copilot-range-to', 'Tot en met', options.slice().reverse(), list[range.to].periodEnd, (value) => {
+            rangeTo = value === list[list.length - 1].periodEnd ? null : value;
+          }),
+          reset
+        ]);
+      }
+      return developmentBlock(range.list, markers(), here(), { controls, total: list.length });
+    }
+
     /** De maandexport: tegels, wat valt op, de ontwikkeling over alle periodes, en intensiteit, onderdelen en teams van deze periode. */
-    function monthlyDashboard(list, index, previous, other) {
+    function monthlyDashboard(list, index, comparison, other) {
       const latest = list[index];
+      const { previous, chosen } = comparison;
       const now = measures(latest);
       const then = previous ? measures(previous) : null;
       const firstMonth = list.slice(0, index).filter(isMonthly)[0] || null;
       const facts = [`${latest.days} dagen`, `${NUMBER.format(latest.people)} licenties`];
       if (latest.discipline) facts.unshift(latest.discipline);
-      facts.push(previous ? `vergeleken met de maandexport t/m ${formatDate(previous.periodEnd)}` : 'de eerste maandexport: bij de volgende zie je hier het verschil');
+      facts.push(previous ? `vergeleken met de maandexport t/m ${formatDate(previous.periodEnd)}${chosen ? ' (zelf gekozen)' : ''}` : 'de eerste maandexport: bij de volgende zie je hier het verschil');
       if (latest.pending) facts.push('nog niet opgeslagen');
       return el('div', { className: 'copilot__dashboard' }, [
-        periodHead(list, index, facts),
+        periodHead(list, index, facts, comparison),
         kpiRow(now, then, previous, MONTHLY_MEASURES),
         el('section', { className: 'copilot__insights' }, [
           el('h3', { className: 'usage-table__title', text: 'Wat valt op' }),
-          el('ul', {}, monthlyInsights(latest, previous, other, here(), firstMonth).map((value) => el('li', { text: value })))
+          el('ul', {}, monthlyInsights(latest, previous, other, here(), firstMonth, chosen).map((value) => el('li', { text: value })))
         ]),
-        developmentBlock(list, markers(), here()),
+        developmentSection(list),
         el('h2', { className: 'section__title copilot__section', text: 'Deze periode in detail' }),
         el('div', { className: 'usage-grid' }, [intensityBlock(latest), appsBlock(latest)]),
         teamsBlock(latest, previous, here()),
@@ -1301,22 +1391,23 @@
       ]);
     }
 
-    /** De gekozen periode (index in list) met alles eromheen; vergeleken met de periode ervoor van dezelfde soort. */
+    /** De gekozen periode (index in list) met alles eromheen; vergeleken met de periode ervoor van dezelfde soort, of een zelf gekozen. */
     function dashboard(list, index) {
       const latest = list[index];
       const earlier = list.slice(0, index);
       // Vergelijken alleen met een import van dezelfde soort (dezelfde maten)
-      const previous = earlier.filter((snapshot) => comparable(snapshot, latest)).pop() || null;
-      if (isMonthly(latest)) return monthlyDashboard(list, index, previous, previous ? null : earlier[earlier.length - 1] || null);
+      const comparison = comparisonOf(list, index);
+      const { previous, chosen } = comparison;
+      if (isMonthly(latest)) return monthlyDashboard(list, index, comparison, previous ? null : earlier[earlier.length - 1] || null);
       const now = measures(latest);
       const then = previous ? measures(previous) : null;
       const weeks = timeline(list);
       const facts = [`${latest.weeks} weken`, `${NUMBER.format(latest.people)} personen`];
-      facts.push(previous ? `vergeleken met de import t/m ${formatDate(previous.periodEnd)}` : 'de eerste import: bij de volgende zie je hier het verschil');
+      facts.push(previous ? `vergeleken met de import t/m ${formatDate(previous.periodEnd)}${chosen ? ' (zelf gekozen)' : ''}` : 'de eerste import: bij de volgende zie je hier het verschil');
       if (latest.pending) facts.push('nog niet opgeslagen');
-      const notes = insights(latest, now, then, previous).concat(momentsHere().map((moment) => momentInsight(weeks, moment)).filter(Boolean));
+      const notes = insights(latest, now, then, previous, chosen).concat(momentsHere().map((moment) => momentInsight(weeks, moment)).filter(Boolean));
       return el('div', { className: 'copilot__dashboard' }, [
-        periodHead(list, index, facts),
+        periodHead(list, index, facts, comparison),
         kpiRow(now, then, previous),
         notes.length ? el('section', { className: 'copilot__insights' }, [
           el('h3', { className: 'usage-table__title', text: 'Wat valt op' }),
@@ -1327,7 +1418,7 @@
           lineChart({ title: 'Actieve gebruikers per week', sub: weeks.length > latest.weeks ? 'Alle weken uit alle imports.' : null, series: LICENCES, markers: markers(), points: weeks.map((week) => ({ week: week.week, values: week.active })) }),
           lineChart({ title: 'Volume per week', sub: 'Basic: prompts in Copilot Chat. Premium: alle Copilot-acties.', series: LICENCES, markers: markers(), points: weeks.map((week) => ({ week: week.week, values: week.volume })) })
         ]),
-        developmentBlock(list, markers(), here()),
+        developmentSection(list),
         missing ? null : momentsBlock(),
         el('div', { className: 'usage-grid' }, [channelsBlock(latest), frequencyBlock(latest)]),
         historyBlock(list),
