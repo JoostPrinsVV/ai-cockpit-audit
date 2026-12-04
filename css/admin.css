@@ -719,6 +719,20 @@ ul.admin-roles { display: grid; gap: var(--space-2); margin: 0 0 var(--space-5);
 
 .copilot__charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: var(--space-5); }
 
+/* Bekijk periode en de ontwikkeling over alle periodes (tabellen met een kolom per periode) */
+.copilot__head--period { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-5); }
+.copilot__picker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.copilot__picker .field__label { margin: 0; }
+.copilot__picker select { max-width: 100%; }
+.usage-table > .copilot__picker { margin-bottom: var(--space-3); }
+.copilot__development { display: grid; gap: var(--space-5); padding-top: var(--space-2); }
+.copilot__section { margin-top: var(--space-2); }
+.copilot__trend th[scope='col'].num, .copilot__trend td.num { white-space: nowrap; }
+.copilot__diff { font-weight: var(--fw-semibold); }
+.copilot__diff--up { color: var(--color-success); }
+.copilot__diff--down { color: var(--color-danger); }
+.copilot__diff--flat { color: var(--color-text-muted); }
+
 /* Momenten (Copilot-gebruik): lijst en een formulier op één regel (op een smal scherm onder elkaar) */
 .moments { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); }
 .moments__list { display: grid; margin: 0; padding: 0; list-style: none; }

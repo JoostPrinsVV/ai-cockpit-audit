@@ -964,6 +964,14 @@ Hoe het gebruik van Copilot zich ontwikkelt, van periode tot periode. Alleen voo
    en Premium), de weken van alle imports in twee grafieken (de cijfers ook als tabel), de kanalen van Basic, hoe vaak
    mensen actief zijn en 'Wat valt op'. Onder **Alle imports** staan de kerncijfers per periode; daar verwijder je ook
    een import.
+4. **Ontwikkeling per periode** (vanaf twee opgeslagen periodes, direct onder Wat valt op): grafieken over alle
+   periodes (adoptie van licentiehouders, licenties en actief, prompts en actieve dagen per actieve gebruiker,
+   intensief en niet actief) en tabellen met een kolom per periode en het verschil met de periode ervoor: de
+   kengetallen per maandexport, per team (kies adoptie, prompts p.p., dagen p.p. of intensief) en per onderdeel. De
+   adoptie van licentiehouders loopt door over beide soorten export: bij het analysebestand Premium (actief in de
+   laatste 4 weken), bij de maandexport alle licenties (actief in de periode); de grafiek zegt waar de overgang ligt.
+5. **Bekijk periode** (rechts boven de tegels): de tegels, Wat valt op, intensiteit, onderdelen en teams van een eerdere
+   periode, vergeleken met de periode daarvoor. Lees je een oudere periode in, dan zie je die meteen.
 
 Welk bestand: twee soorten. De pagina zoekt de tabellen op de namen van de kolommen, niet op de plek; een kolom of
 tabblad erbij maakt niet uit, een andere kolomnaam wel. Een ander soort export krijgt een eigen lezer in `FORMATS` in
@@ -979,7 +987,7 @@ tabblad erbij maakt niet uit, een andere kolomnaam wel. Een ander soort export k
   en daar vallen komma's weg (2039 voor 203,9). De discipline in het bestand wint: `Audit & Assurance` hoort bij Audit,
   en een bestand van een andere discipline wordt daar opgeslagen. Op de pagina: tegels (licenties, actief, adoptie,
   prompts, per actieve gebruiker), Wat valt op, intensiteit, gebruik per onderdeel, een tabel per team met de intensiteit
-  als balk, en vanaf twee maandexporten het verloop per maand. Bij Audit staat het cluster bij de teams (Team 2: Goes,
+  als balk, en vanaf twee maandexporten de ontwikkeling per periode (zie hierboven). Bij Audit staat het cluster bij de teams (Team 2: Goes,
   Team 3: Barneveld, Team 4: Dordrecht, Team 7: Zwolle, Team internationaal: Audit internationaal, Team Groene Hart:
   Gouda), in de tabel en bij Wat valt op; dat staat in `TEAM_INFO` in `js/admin-copilot.js`. Geen namen van
   teamleiders: de code is openbaar.
@@ -990,7 +998,8 @@ tabblad erbij maakt niet uit, een andere kolomnaam wel. Een ander soort export k
 
 De twee hebben andere maten (Basic en Premium met acties per week, tegenover licentiehouders met prompts over de
 periode). De pagina vergelijkt daarom alleen met de vorige import van **dezelfde soort**; de eerste maandexport begint
-een nieuwe reeks. Onder Alle imports staan ze wel samen, met de soort erbij. Doelkoers telt de maandexport mee bij
+een nieuwe reeks. Onder Alle imports staan ze wel samen, met de soort erbij. Alleen de adoptie van licentiehouders
+(Premium tegenover de licenties in de maandexport, allebei over ± 4 weken) loopt in één grafiek door. Doelkoers telt de maandexport mee bij
 *Adoptie*, *Licenties benut* en *Gebruik per actieve collega* (prompts per week over de periode); *Wekelijks actief*
 heeft weken nodig en stopt dus bij het analysebestand.
 

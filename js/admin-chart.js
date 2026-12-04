@@ -54,10 +54,13 @@
    * title, sub (optioneel), pointLabel (kop van de eerste kolom en het uitleesvak, standaard 'Week van'),
    * markers (optioneel): [{ date: 'JJJJ-MM-DD', label }]; alleen die binnen de weken van de grafiek.
    * gapDays (optioneel, standaard 8): meer dagen tussen twee punten is een gat in de lijn (per maand: 40).
+   * format (optioneel): getal → tekst, voor de as, de waarden en de tabel (standaard een heel getal).
+   * max (optioneel): de as loopt minstens tot hier (bijv. 100 bij percentages).
    */
-  function lineChart({ title, sub, points, series, pointLabel, markers, gapDays }) {
+  function lineChart({ title, sub, points, series, pointLabel, markers, gapDays, format, max }) {
     const HEIGHT = 250;
     const label = pointLabel || 'Week van';
+    const show = format || ((value) => NUMBER.format(value));
     // Momenten binnen de grafiek (tot het eind van de laatste week), op datum en genummerd
     const lastEnd = time(points[points.length - 1].week) + 7 * DAY;
     const marks = (markers || [])
@@ -68,11 +71,11 @@
     const badge = (m) => el('span', { className: 'chart__moment-n', text: String(m.n), attrs: { 'aria-hidden': 'true' } });
     // Rechts ruimte voor de laatste waarden ('1.081 Premium': ongeveer 7,4px per teken bij 13px)
     const latest = points[points.length - 1].values;
-    const endWidth = Math.max(...series.map((s) => `${NUMBER.format(latest[s.id])} ${s.label}`.length));
+    const endWidth = Math.max(...series.map((s) => `${show(latest[s.id])} ${s.label}`.length));
     const M = { top: 14, right: Math.ceil(endWidth * 7.4 + 24), bottom: 30, left: 52 };
     const plot = el('div', { className: 'chart__plot' });
     const readout = el('div', { className: 'chart__readout', attrs: { 'aria-live': 'polite', hidden: true } });
-    const summary = series.map((s) => `${s.label} ${NUMBER.format(latest[s.id])}`).join(', ');
+    const summary = series.map((s) => `${s.label} ${show(latest[s.id])}`).join(', ');
     const section = el('section', { className: 'chart' }, [
       el('h3', { className: 'chart__title', text: title }),
       sub ? el('p', { className: 'chart__sub', text: sub }) : null,
@@ -90,7 +93,7 @@
               .concat(marks.length ? el('th', { text: 'Moment', attrs: { scope: 'col' } }) : []))]),
             el('tbody', {}, points.map((point) => el('tr', {}, [
               el('th', { attrs: { scope: 'row' }, text: formatDate(point.week) }),
-              ...series.map((s) => el('td', { className: 'num', text: NUMBER.format(point.values[s.id]) })),
+              ...series.map((s) => el('td', { className: 'num', text: show(point.values[s.id]) })),
               marks.length ? el('td', { text: marksIn(point.week).map((m) => `${formatDate(m.date)}: ${m.label}`).join('; ') }) : null
             ])))
           ])
@@ -109,19 +112,19 @@
       const first = times[0];
       const last = times[times.length - 1];
       const xs = times.map((t) => M.left + (last === first ? innerW / 2 : ((t - first) / (last - first)) * innerW));
-      const ticks = niceTicks(Math.max(...points.flatMap((point) => series.map((s) => point.values[s.id]))));
+      const ticks = niceTicks(Math.max(max || 0, ...points.flatMap((point) => series.map((s) => point.values[s.id]))));
       const top = ticks[ticks.length - 1];
       const y = (value) => M.top + innerH - (value / top) * innerH;
       const root = svg('svg', {
         class: 'chart__svg', width, height: HEIGHT, viewBox: `0 0 ${width} ${HEIGHT}`, tabindex: '0', role: 'img', focusable: 'true',
-        'aria-label': `${title}, ${period(points[0].week, points[points.length - 1].week)}. Laatste week: ${summary}.${marks.length ? ' Momenten: ' + marks.map((m) => `${formatDate(m.date)} ${m.label}`).join('; ') + '.' : ''} Met de pijltjestoetsen per week; alle cijfers staan ook in de tabel eronder.`
+        'aria-label': `${title}, ${period(points[0].week, points[points.length - 1].week)}. ${label === 'Week van' ? 'Laatste week' : 'Laatste punt'}: ${summary}.${marks.length ? ' Momenten: ' + marks.map((m) => `${formatDate(m.date)} ${m.label}`).join('; ') + '.' : ''} Met de pijltjestoetsen per punt; alle cijfers staan ook in de tabel eronder.`
       });
 
       // Raster en assen: dunne, rustige lijnen
       const grid = svg('g', { class: 'chart__grid' });
       ticks.forEach((value) => {
         grid.append(svg('line', { x1: M.left, x2: M.left + innerW, y1: y(value), y2: y(value), class: value === 0 ? 'chart__baseline' : '' }));
-        grid.append(svg('text', { x: M.left - 8, y: y(value) + 4, 'text-anchor': 'end' }, NUMBER.format(value)));
+        grid.append(svg('text', { x: M.left - 8, y: y(value) + 4, 'text-anchor': 'end' }, show(value)));
       });
       // Maanden onder de as; bij een lange reeks om de paar maanden
       const months = [];
@@ -167,7 +170,7 @@
         if (end.labelY != null) root.append(svg('line', { x1: endX + 6, y1: end.y, x2: endX + 12, y2: labelY, class: 'chart__leader' }));
         root.append(svg('circle', { cx: endX, cy: end.y, r: 4, class: 'chart__dot chart__dot--' + end.n }));
         const text = svg('text', { x: endX + 14, y: labelY + 4, class: 'chart__end' });
-        text.append(svg('tspan', { class: 'chart__end-value' }, NUMBER.format(end.value)), svg('tspan', { dx: 4 }, end.label));
+        text.append(svg('tspan', { class: 'chart__end-value' }, show(end.value)), svg('tspan', { dx: 4 }, end.label));
         root.append(text);
       });
       marks.forEach((m) => {
@@ -209,7 +212,7 @@
         el('p', { className: 'chart__readout-date', text: `${label} ${formatDate(point.week)}` }),
         ...series.map((s, n) => el('p', { className: 'chart__readout-row' }, [
           key(n + 1),
-          el('strong', { text: NUMBER.format(point.values[s.id]) }),
+          el('strong', { text: show(point.values[s.id]) }),
           el('span', { text: s.label })
         ])),
         ...marksIn(point.week).map((m) => el('p', { className: 'chart__readout-row chart__readout-moment' }, [badge(m), el('span', { text: `${shortDate(m.date)}: ${m.label}` })]))

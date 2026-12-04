@@ -1719,6 +1719,42 @@
       const other = copilot.monthlyInsights(withTeams, null, null, 'accountancy').join(' | ');
       ok(/\(Team 2\) tot 200 \(Team groene hart\)/.test(other), other);
     });
+    await test('ontwikkeling: adoptie van licentiehouders over beide soorten export (Premium, dan de maandexport)', () => {
+      const series = copilot.licenceSeries([snapshot, monthly]);
+      equal(series.map((point) => [point.week, point.monthly, point.values.people, point.values.active, point.values.adoption]),
+        [['2026-02-22', false, 2, 2, 100], ['2026-10-04', true, 33, 30, 90.9]]);
+    });
+    await test('ontwikkeling: rijen per maandexport, per team (streepje als het team ontbreekt) en per onderdeel', () => {
+      const later = Object.assign({}, monthly, { periodStart: '2026-10-05', periodEnd: '2026-11-01', active: 32, prompts: 5256,
+        intensity: { intensief: 20, regelmatig: 9, incidenteel: 3, nietActief: 1 },
+        teams: monthly.teams.slice(1).concat({ name: 'Team Nieuw', people: 5, active: 5, prompts: 500, daysPerActive: 6, intensity: null }) });
+      const rows = copilot.monthlyTrendRows([monthly, later]);
+      const row = (label) => rows.find((item) => item.label === label);
+      equal(row('Adoptie').values, [30 / 33, 32 / 33]);
+      equal([row('Niet actief').values, row('Niet actief').lower], [[3 / 33, 1 / 33], true]);
+      const teams = copilot.teamTrendRows([monthly, later], { format: null, kind: 'points', of: (team) => team.active / team.people }, 'audit');
+      equal(teams.map((team) => [team.label, team.values.map((value) => (value == null ? null : Math.round(value * 100)))]),
+        [[later.teams[0].name, [Math.round(monthly.teams[1].active / monthly.teams[1].people * 100), Math.round(later.teams[0].active / later.teams[0].people * 100)]]]
+          .concat(later.teams.slice(1, -1).map((team) => [team.name, [Math.round(team.active / team.people * 100), Math.round(team.active / team.people * 100)]]))
+          .concat([['Team Nieuw', [null, 100]], [monthly.teams[0].name, [Math.round(monthly.teams[0].active / monthly.teams[0].people * 100), null]]]));
+      equal(copilot.appTrendRows([monthly, later])[0].label, 'Copilot Chat', 'meest gebruikt eerst');
+      const table = copilot.trendTable({ title: 'T', periods: [monthly, later], rows });
+      equal([...table.querySelectorAll('thead th')].map((th) => th.textContent), ['Kengetal', '4 okt.', '1 nov.', 'Verschil']);
+      const adoption = [...table.querySelectorAll('tbody tr')].find((tr) => tr.firstElementChild.textContent === 'Adoptie');
+      ok(/^\+6 %-punt$/.test(adoption.lastElementChild.textContent) && adoption.lastElementChild.classList.contains('copilot__diff--up'), adoption.lastElementChild.textContent);
+      const idle = [...table.querySelectorAll('tbody tr')].find((tr) => tr.firstElementChild.textContent.startsWith('Niet actief'));
+      ok(idle.lastElementChild.classList.contains('copilot__diff--up'), 'minder niet actief is goed');
+    });
+    await test('ontwikkeling: pas vanaf twee periodes; daarna grafieken en tabellen', () => {
+      equal(copilot.developmentBlock([monthly], [], 'audit'), null);
+      const later = Object.assign({}, monthly, { periodStart: '2026-10-05', periodEnd: '2026-11-01', active: 32, prompts: 5256 });
+      const block = copilot.developmentBlock([snapshot, monthly, later], [], 'audit');
+      equal([...block.querySelectorAll('.chart__title')].map((h) => h.textContent), ['Adoptie van licentiehouders', 'Licenties en actief', 'Prompts per actieve gebruiker', 'Actieve dagen per actieve gebruiker', 'Intensief en niet actief']);
+      equal([...block.querySelectorAll('.copilot__trend .usage-table__title')].map((h) => h.textContent), ['Per maandexport', 'Per team door de tijd', 'Per onderdeel door de tijd']);
+      ok(/analysebestand/.test(block.querySelector('.chart .chart__sub').textContent), 'uitleg bij de doorlopende lijn');
+      const third = Object.assign({}, later, { periodEnd: '2026-11-29', active: 33 });
+      ok(/Sinds de eerste maandexport \(t\/m 4 okt\. 2026\): adoptie van 91\s?% naar 100\s?%/.test(copilot.monthlyInsights(third, later, null, 'audit', monthly).join(' ')), 'ontwikkeling sinds de eerste');
+    });
     await test('maandexport in Doelkoers: adoptie en licenties benut per import, gebruik per week uit de prompts', () => {
       const G = ns.adminGoals;
       const data = G.dataFor([{ period_start: '2026-09-07', period_end: '2026-10-04', summary: monthly }], [], '2026-10-10');
